@@ -1,0 +1,333 @@
+/* =========================================================
+   TEMA — Gestão de TCCs
+   1. Tokens (variáveis)   2. Base   3. Botões   4. Campos
+   5. Cartão   6. Tabela   7. Badges   8. Alertas e spinner
+   9. Utilitários
+   ========================================================= */
+
+/* ---------- 1. TOKENS ----------
+   Variáveis CSS (custom properties) definidas UMA vez em :root e usadas em todo
+   lugar com var(--nome). Para mudar a paleta do sistema inteiro, edite só aqui. */
+:root {
+  /* marca */
+  --cor-primaria: #14213d;
+  --cor-primaria-2: #1f3563;
+  --cor-destaque: #e8a33d;
+  --cor-destaque-clara: #f0b556;
+
+  /* superfícies e texto */
+  --cor-fundo: #f6f3ec;
+  --cor-superficie: #ffffff;
+  --cor-borda: #e4dece;
+  --cor-texto: #1d2433;
+  --cor-texto-suave: #5b6578;
+
+  /* feedback */
+  --cor-perigo: #b42318;
+  --cor-perigo-fundo: #fde7e4;
+
+  /* cores de status do TCC (0 a 3, os MESMOS códigos da API) */
+  --status-0-cor: #4b5568;
+  --status-0-fundo: #e9ecf1;
+  --status-1-cor: #1d4ed8;
+  --status-1-fundo: #e2eaff;
+  --status-2-cor: #15803d;
+  --status-2-fundo: #dcf5e6;
+  --status-3-cor: #b42318;
+  --status-3-fundo: #fde7e4;
+
+  /* tipografia (com fontes reservas) */
+  --fonte-titulo: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --fonte-texto: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* forma */
+  --raio: 12px;
+  --raio-pequeno: 8px;
+  --sombra: 0 1px 2px rgba(20, 33, 61, 0.06), 0 6px 18px rgba(20, 33, 61, 0.06);
+}
+
+/* ---------- 2. BASE ---------- */
+/* box-sizing: border-box faz largura incluir padding e borda (cálculos de layout mais simples) */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--fonte-texto);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--cor-texto);
+  background: var(--cor-fundo);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--fonte-titulo);
+  color: var(--cor-primaria);
+  line-height: 1.2;
+  margin: 0 0 0.5rem;
+}
+
+a {
+  color: var(--cor-primaria-2);
+}
+
+/* anel de foco visível para quem navega pelo teclado (acessibilidade) */
+:focus-visible {
+  outline: 3px solid rgba(232, 163, 61, 0.6);
+  outline-offset: 2px;
+}
+
+/* ---------- 3. BOTÕES ----------
+   Convenção bloco--modificador: .btn é o botão base; .btn--primario é uma variação.
+   Dá para combinar: class="btn btn--primario btn--pequeno" */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1.1rem;
+  border: 1px solid transparent;
+  border-radius: var(--raio-pequeno);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, transform 0.05s;
+}
+.btn:active {
+  transform: translateY(1px);
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.btn--primario {
+  background: var(--cor-primaria);
+  color: #fff;
+}
+.btn--primario:hover:not(:disabled) {
+  background: var(--cor-primaria-2);
+}
+.btn--destaque {
+  background: var(--cor-destaque);
+  color: var(--cor-primaria);
+}
+.btn--destaque:hover:not(:disabled) {
+  background: var(--cor-destaque-clara);
+}
+.btn--contorno {
+  background: transparent;
+  border-color: var(--cor-borda);
+  color: var(--cor-texto);
+}
+.btn--contorno:hover:not(:disabled) {
+  background: #fff;
+  border-color: var(--cor-primaria);
+}
+.btn--pequeno {
+  padding: 0.4rem 0.75rem;
+  font-size: 0.875rem;
+}
+.btn-icone {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-pequeno);
+  background: #fff;
+  color: var(--cor-primaria);
+  cursor: pointer;
+}
+
+/* ---------- 4. CAMPOS DE FORMULÁRIO ---------- */
+.input,
+.select,
+.textarea {
+  width: 100%;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-pequeno);
+  background: #fff;
+  font: inherit;
+  color: var(--cor-texto);
+}
+.input:focus,
+.select:focus,
+.textarea:focus {
+  outline: none;
+  border-color: var(--cor-primaria-2);
+  box-shadow: 0 0 0 3px rgba(31, 53, 99, 0.15);
+}
+.input--erro,
+.select--erro,
+.textarea--erro {
+  border-color: var(--cor-perigo);
+}
+.textarea {
+  min-height: 7rem;
+  resize: vertical;
+}
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.campo__rotulo {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.campo__ajuda {
+  font-size: 0.85rem;
+  color: var(--cor-texto-suave);
+}
+.campo__erro {
+  font-size: 0.85rem;
+  color: var(--cor-perigo);
+}
+
+/* ---------- 5. CARTÃO ---------- */
+.cartao {
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  box-shadow: var(--sombra);
+  padding: 1.25rem 1.4rem;
+}
+
+/* ---------- 6. TABELA ---------- */
+/* o wrapper permite rolar na horizontal em telas pequenas sem quebrar a página */
+.tabela-wrapper {
+  overflow-x: auto;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio);
+  background: #fff;
+}
+.tabela {
+  width: 100%;
+  border-collapse: collapse;
+}
+.tabela th {
+  text-align: left;
+  padding: 0.8rem 1rem;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--cor-texto-suave);
+  background: #faf8f3;
+  border-bottom: 1px solid var(--cor-borda);
+  white-space: nowrap;
+}
+.tabela td {
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid #f0ebde;
+  vertical-align: middle;
+}
+.tabela tbody tr:last-child td {
+  border-bottom: none;
+}
+.tabela tbody tr:hover {
+  background: #fbf9f4;
+}
+.tabela tbody tr.tabela__linha--clicavel {
+  cursor: pointer;
+}
+.tabela tbody tr.tabela__linha--ativa {
+  background: #fff4de;
+}
+
+/* ---------- 7. BADGES ----------
+   A classe badge--status-N usa o MESMO número do código do status da API:
+   o StatusBadge monta a classe a partir do status recebido, sem if. */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.badge::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+.badge--status-0 { color: var(--status-0-cor); background: var(--status-0-fundo); }
+.badge--status-1 { color: var(--status-1-cor); background: var(--status-1-fundo); }
+.badge--status-2 { color: var(--status-2-cor); background: var(--status-2-fundo); }
+.badge--status-3 { color: var(--status-3-cor); background: var(--status-3-fundo); }
+
+/* ---------- 8. ALERTAS E SPINNER ---------- */
+.alerta {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid;
+  border-radius: var(--raio-pequeno);
+}
+.alerta--erro {
+  background: var(--cor-perigo-fundo);
+  border-color: #f5c2bc;
+  color: #7a1a12;
+}
+.spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--cor-borda);
+  border-top-color: var(--cor-primaria);
+  border-radius: 50%;
+  animation: girar 0.8s linear infinite;
+}
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- 9. UTILITÁRIOS ---------- */
+.linha {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.pilha {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.grid {
+  display: grid;
+  gap: 1rem;
+}
+.grid--2 { grid-template-columns: repeat(2, 1fr); }
+.grid--3 { grid-template-columns: repeat(3, 1fr); }
+.grid--auto { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+@media (max-width: 700px) {
+  .grid--2,
+  .grid--3 {
+    grid-template-columns: 1fr;
+  }
+}
+.texto-suave {
+  color: var(--cor-texto-suave);
+}
+/* esconde visualmente, mas mantém acessível a leitores de tela */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
