@@ -1,46 +1,91 @@
 <template>
-  <main class="pagina">
-    <h1>{{ titulo }}</h1>
+  <div class="pilha">
+    <PageHeader
+      titulo="Alunos"
+      subtitulo="Demonstração com dados fixos. No T05 estes dados virão da API."
+    >
+      <!-- Preenche o slot nomeado "acoes" do PageHeader -->
+      <template #acoes>
+        <button v-if="busca" class="btn btn--contorno" @click="busca = ''">
+          <AppIcon nome="x" :tamanho="16" />
+          Limpar busca
+        </button>
+      </template>
+    </PageHeader>
 
-    <input v-model="busca" type="search" placeholder="Buscar por nome ou matrícula" />
+    <AppCard>
+      <div class="pilha">
+        <!-- v-model em um COMPONENTE: usa modelValue + update:modelValue por baixo -->
+        <SearchInput v-model="busca" placeholder="Buscar por nome ou matrícula" />
 
-    <p v-if="alunosFiltrados.length === 0">Nenhum aluno encontrado.</p>
+        <EstadoVazio v-if="alunosFiltrados.length === 0" mensagem="Nenhum aluno encontrado." />
 
-    <ul v-else>
-      <li
-        v-for="aluno in alunosFiltrados"
-        :key="aluno.id"
-        :class="{ destaque: aluno.id === selecionadoId }"
-        @click="selecionar(aluno.id)"
-      >
-        <strong>{{ aluno.nome }}</strong>
-        <span> — matrícula {{ aluno.matricula }}</span>
-        <span class="curso"> · {{ cursosPorId[aluno.curso]?.nome }}</span>
-      </li>
-    </ul>
+        <div v-else class="tabela-wrapper">
+          <table class="tabela">
+            <thead>
+              <tr>
+                <th>Nome</th>
+                <th>Matrícula</th>
+                <th>Curso</th>
+              </tr>
+            </thead>
+            <tbody>
+              <!-- :class com ARRAY + OBJETO: uma classe fixa e outra condicional -->
+              <tr
+                v-for="aluno in alunosFiltrados"
+                :key="aluno.id"
+                :class="['tabela__linha--clicavel', { 'tabela__linha--ativa': aluno.id === selecionadoId }]"
+                @click="selecionar(aluno.id)"
+              >
+                <td><strong>{{ aluno.nome }}</strong></td>
+                <td>{{ aluno.matricula }}</td>
+                <td>{{ cursosPorId[aluno.curso]?.nome }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
-    <p class="contador">Mostrando {{ alunosFiltrados.length }} de {{ alunos.length }} alunos.</p>
-  </main>
+        <p class="texto-suave">
+          Mostrando {{ alunosFiltrados.length }} de {{ alunos.length }} alunos.
+        </p>
+      </div>
+    </AppCard>
+
+    <AppCard titulo="Legenda de status (temporária)">
+      <div class="linha">
+        <!-- Um StatusBadge para cada status da constante STATUS (exposta pelo computed listaStatus) -->
+        <StatusBadge v-for="s in listaStatus" :key="s.valor" :status="s.valor" />
+      </div>
+    </AppCard>
+  </div>
 </template>
 
 <script>
+import AppCard from '../components/ui/AppCard.vue'
+import AppIcon from '../components/ui/AppIcon.vue'
+import EstadoVazio from '../components/ui/EstadoVazio.vue'
+import PageHeader from '../components/ui/PageHeader.vue'
+import SearchInput from '../components/ui/SearchInput.vue'
+import StatusBadge from '../components/ui/StatusBadge.vue'
+import { STATUS } from '../constants/tcc.js'
+
 export default {
   name: 'AlunosDemoView',
+  components: { AppCard, AppIcon, EstadoVazio, PageHeader, SearchInput, StatusBadge },
   data() {
     return {
-      titulo: 'Alunos (demonstração)',
       busca: '',
       selecionadoId: null,
+      cursos: [
+        { id: 1, nome: 'Ciência da Computação' },
+        { id: 2, nome: 'Sistemas de Informação' },
+      ],
       alunos: [
         { id: 1, nome: 'Ana Souza', matricula: '202010001', curso: 1 },
         { id: 2, nome: 'Bruno Lima', matricula: '202010002', curso: 1 },
         { id: 3, nome: 'Alice Ferreira', matricula: '202110003', curso: 2 },
         { id: 4, nome: 'Carlos Mendes', matricula: '202110004', curso: 2 },
         { id: 5, nome: 'Daniela Rocha', matricula: '202210005', curso: 1 },
-      ],
-      cursos: [
-        { id: 1, nome: 'Ciência da Computação' },
-        { id: 2, nome: 'Sistemas de Informação' },
       ],
     }
   },
@@ -59,9 +104,13 @@ export default {
         )
       })
     },
-
     cursosPorId() {
       return Object.fromEntries(this.cursos.map((curso) => [curso.id, curso]))
+    },
+    // O template só enxerga data/computed/methods/props:
+    // expomos a constante importada por um computed.
+    listaStatus() {
+      return STATUS
     },
   },
   methods: {
@@ -71,45 +120,3 @@ export default {
   },
 }
 </script>
-
-<style scoped>
-.pagina {
-  max-width: 640px;
-  margin: 2rem auto;
-  padding: 0 1rem;
-  font-family: system-ui, sans-serif;
-}
-input {
-  width: 100%;
-  padding: 0.6rem 0.8rem;
-  margin-bottom: 1rem;
-  border: 1px solid #ccc;
-  border-radius: 8px;
-  box-sizing: border-box;
-}
-ul {
-  list-style: none;
-  padding: 0;
-}
-li {
-  padding: 0.7rem 0.9rem;
-  border: 1px solid #ddd;
-  border-radius: 8px;
-  margin-bottom: 0.5rem;
-  cursor: pointer;
-}
-li:hover {
-  background: #f4f4f4;
-}
-li.destaque {
-  border-color: #14213d;
-  background: #eef1f8;
-}
-.curso {
-  color: #666;
-}
-.contador {
-  color: #666;
-  font-size: 0.9rem;
-}
-</style>
