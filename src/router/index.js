@@ -35,14 +35,18 @@ const router = createRouter({
       ],
     },
 
-    // A tela de alunos agora é a real (com carregamento preguiçoso, como as de TCC)
     {
       path: '/alunos',
       name: 'alunos',
       component: () => import('../views/AlunosListView.vue'),
       meta: { titulo: 'Alunos' },
     },
-    { path: '/professores', name: 'professores', component: EmBreveView, meta: { titulo: 'Professores' } },
+    {
+      path: '/professores',
+      name: 'professores',
+      component: () => import('../views/ProfessoresListView.vue'),
+      meta: { titulo: 'Professores' },
+    },
     { path: '/cursos', name: 'cursos', component: EmBreveView, meta: { titulo: 'Cursos' } },
     { path: '/departamentos', name: 'departamentos', component: EmBreveView, meta: { titulo: 'Departamentos' } },
     {
