@@ -47,12 +47,22 @@ const router = createRouter({
       component: () => import('../views/ProfessoresListView.vue'),
       meta: { titulo: 'Professores' },
     },
-    { path: '/cursos', name: 'cursos', component: EmBreveView, meta: { titulo: 'Cursos' } },
-    { path: '/departamentos', name: 'departamentos', component: EmBreveView, meta: { titulo: 'Departamentos' } },
+    {
+      path: '/cursos',
+      name: 'cursos',
+      component: () => import('../views/CursosListView.vue'),
+      meta: { titulo: 'Cursos' },
+    },
+    {
+      path: '/departamentos',
+      name: 'departamentos',
+      component: () => import('../views/DepartamentosListView.vue'),
+      meta: { titulo: 'Departamentos' },
+    },
     {
       path: '/unidades-academicas',
       name: 'unidades',
-      component: EmBreveView,
+      component: () => import('../views/UnidadesListView.vue'),
       meta: { titulo: 'Unidades Acadêmicas' },
     },
 
