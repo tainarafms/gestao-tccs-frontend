@@ -1,5 +1,4 @@
 <template>
-  <!-- A classe app--menu-aberto liga/desliga a "gaveta" no celular. Nenhum código mexe no HTML: só o dado muda. -->
   <div class="app" :class="{ 'app--menu-aberto': menuAberto }">
     <aside class="app__lateral">
       <div class="marca">
@@ -11,7 +10,6 @@
       </div>
 
       <nav class="nav" aria-label="Navegação principal">
-        <!-- O menu é GERADO a partir do array itensMenu; novo item = nova linha no array -->
         <RouterLink
           v-for="item in itensMenu"
           :key="item.caminho"
@@ -26,11 +24,9 @@
       </nav>
     </aside>
 
-    <!-- Fundo escuro que aparece atrás da gaveta no celular; clicar nele fecha o menu -->
     <div class="app__fundo" @click="menuAberto = false"></div>
 
     <div class="app__principal">
-      <!-- Barra do topo (só aparece em telas pequenas) -->
       <header class="app__topo">
         <button class="btn-icone" aria-label="Abrir ou fechar o menu" @click="menuAberto = !menuAberto">
           <AppIcon nome="menu" />
@@ -39,22 +35,28 @@
       </header>
 
       <main class="app__conteudo">
-        <!-- O layout não sabe qual tela vai aparecer: o <RouterView /> do App.vue entra neste slot -->
         <slot />
       </main>
     </div>
+
+    <!--
+      Os avisos moram no LAYOUT, que nunca é destruído ao trocar de tela:
+      por isso um toast continua visível quando o app muda de /tccs/novo para /tccs.
+    -->
+    <ToastContainer />
   </div>
 </template>
 
 <script>
 import AppIcon from '../ui/AppIcon.vue'
+import ToastContainer from '../ui/ToastContainer.vue'
 
 export default {
   name: 'AppLayout',
-  components: { AppIcon },
+  components: { AppIcon, ToastContainer },
   data() {
     return {
-      menuAberto: false, // true = gaveta aberta (só importa em tela pequena)
+      menuAberto: false,
       itensMenu: [
         { rotulo: 'Painel', caminho: '/', icone: 'bar-chart' },
         { rotulo: 'TCCs', caminho: '/tccs', icone: 'file-text' },
@@ -67,7 +69,6 @@ export default {
     }
   },
   computed: {
-    // $route é a ROTA ATUAL; meta guarda dados extras que definimos em router/index.js
     tituloAtual() {
       return this.$route.meta.titulo || ''
     },
