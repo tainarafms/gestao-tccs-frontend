@@ -1,54 +1,148 @@
 <template>
-  <div class="pilha">
-    <PageHeader titulo="TCCs" subtitulo="Listagem de trabalhos de conclusão de curso.">
-      <template #acoes>
-        <!-- Um RouterLink vira um <a>, então aceita as classes de botão do tema -->
-        <RouterLink class="btn btn--destaque" :to="{ name: 'tcc-novo' }">
-          <AppIcon nome="plus" :tamanho="16" />
-          Novo TCC
-        </RouterLink>
-      </template>
-    </PageHeader>
+  <ListaRecurso
+    titulo="TCCs"
+    subtitulo="Trabalhos de conclusão de curso cadastrados."
+    rotulo-itens="TCCs"
+    placeholder="Buscar por título ou resumo"
+    :colunas="colunas"
+    :fonte="buscarTccs"
+    busca-no-servidor
+    :filtro-extra="passaFiltros"
+    linha-clicavel
+    @clicar-linha="abrirDetalhe"
+  >
+    <!-- Preenche o slot "acoes" (repassado ao cabeçalho) -->
+    <template #acoes>
+      <RouterLink class="btn btn--destaque" :to="{ name: 'tcc-novo' }">
+        <AppIcon nome="plus" :tamanho="16" />
+        Novo TCC
+      </RouterLink>
+    </template>
 
-    <AppCard titulo="Navegação de teste (some no T06)">
-      <div class="pilha">
-        <p class="texto-suave">Links criados com o <strong>nome da rota</strong> e o <strong>parâmetro</strong>:</p>
-        <div class="linha">
-          <!-- O Vue Router monta /tccs/1, /tccs/2... a partir do NOME da rota e do parâmetro -->
-          <RouterLink
-            v-for="n in [1, 2, 3]"
-            :key="n"
-            class="btn btn--contorno btn--pequeno"
-            :to="{ name: 'tcc-detalhe', params: { id: n } }"
-          >
-            Abrir TCC {{ n }}
-          </RouterLink>
-        </div>
+    <!-- Preenche o slot "filtros": três selects ligados por v-model a dados desta tela -->
+    <template #filtros>
+      <select v-model="filtroStatus" class="select filtro" aria-label="Filtrar por status">
+        <option value="">Todos os status</option>
+        <option v-for="s in opcoesStatus" :key="s.valor" :value="s.valor">{{ s.rotulo }}</option>
+      </select>
 
-        <p class="texto-suave">Navegação feita <strong>por código</strong>:</p>
-        <div class="linha">
-          <button class="btn btn--primario btn--pequeno" @click="abrirTcc(3)">
-            Abrir TCC 3 (via código)
-          </button>
-        </div>
-      </div>
-    </AppCard>
-  </div>
+      <select v-model="filtroTipo" class="select filtro" aria-label="Filtrar por tipo">
+        <option value="">Todos os tipos</option>
+        <option v-for="t in opcoesTipo" :key="t.valor" :value="t.valor">{{ t.rotulo }}</option>
+      </select>
+
+      <select v-model="filtroSemestre" class="select filtro" aria-label="Filtrar por semestre">
+        <option value="">Todos os semestres</option>
+        <option v-for="semestre in opcoesSemestre" :key="semestre" :value="semestre">{{ semestre }}</option>
+      </select>
+    </template>
+
+    <!-- SLOT COM ESCOPO: recebe { linha, coluna } do ListaRecurso e decide o que desenhar -->
+    <template #celula="{ linha, coluna }">
+      <StatusBadge v-if="coluna.chave === 'status'" :status="linha.status" />
+
+      <!-- .stop impede o clique de "subir" até a linha (que abriria os detalhes) -->
+      <a
+        v-else-if="coluna.chave === 'arquivo' && linha.arquivo"
+        :href="linha.arquivo"
+        target="_blank"
+        rel="noopener"
+        class="btn btn--contorno btn--pequeno"
+        @click.stop
+      >
+        <AppIcon nome="external-link" :tamanho="14" />
+        Abrir PDF
+      </a>
+
+      <span v-else-if="coluna.chave === 'arquivo'" class="texto-suave">—</span>
+
+      <strong v-else-if="coluna.chave === 'titulo'">{{ linha.titulo }}</strong>
+
+      <!-- Qualquer outra coluna: o texto padrão -->
+      <template v-else>{{ linha[coluna.chave] }}</template>
+    </template>
+  </ListaRecurso>
 </template>
 
 <script>
-import AppCard from '../../components/ui/AppCard.vue'
 import AppIcon from '../../components/ui/AppIcon.vue'
-import PageHeader from '../../components/ui/PageHeader.vue'
+import ListaRecurso from '../../components/lists/ListaRecurso.vue'
+import StatusBadge from '../../components/ui/StatusBadge.vue'
+import { SEMESTRES, STATUS, TIPOS } from '../../constants/tcc.js'
+import { alunosService, professoresService, tccsService } from '../../services/recursos.js'
 
 export default {
   name: 'TccListView',
-  components: { AppCard, AppIcon, PageHeader },
+  components: { AppIcon, ListaRecurso, StatusBadge },
+  data() {
+    return {
+      colunas: [
+        { chave: 'titulo', rotulo: 'Título' },
+        { chave: 'alunoNome', rotulo: 'Aluno' },
+        { chave: 'orientadorNome', rotulo: 'Orientador' },
+        { chave: 'tipo_display', rotulo: 'Tipo' },
+        { chave: 'semestreTexto', rotulo: 'Semestre' },
+        { chave: 'status', rotulo: 'Status' },
+        { chave: 'arquivo', rotulo: 'PDF' },
+      ],
+      // '' significa "todos" em cada filtro
+      filtroStatus: '',
+      filtroTipo: '',
+      filtroSemestre: '',
+    }
+  },
+  computed: {
+    // O template só enxerga data/computed/methods/props (T03): expomos as constantes.
+    opcoesStatus() {
+      return STATUS
+    },
+    opcoesTipo() {
+      return TIPOS
+    },
+    opcoesSemestre() {
+      return SEMESTRES
+    },
+  },
   methods: {
-    // Navegação PROGRAMÁTICA: usada depois de uma ação (salvar, apagar...)
-    abrirTcc(id) {
-      this.$router.push({ name: 'tcc-detalhe', params: { id } })
+    // Mesmo padrão de alunos: 3 requisições em paralelo + map/spread/dicionário por id.
+    // Os outros professores da banca ficam para a tela de detalhes (T09).
+    async buscarTccs(termo) {
+      const [tccs, alunos, professores] = await Promise.all([
+        tccsService.listar({ search: termo }),
+        alunosService.listar(),
+        professoresService.listar(),
+      ])
+      const alunosPorId = Object.fromEntries(alunos.map((a) => [a.id, a]))
+      const professoresPorId = Object.fromEntries(professores.map((p) => [p.id, p]))
+
+      return tccs.map((tcc) => ({
+        ...tcc,
+        alunoNome: alunosPorId[tcc.aluno]?.nome,
+        orientadorNome: professoresPorId[tcc.orientador]?.nome,
+        // semestre_letivo_defesa é opcional: troca o vazio por um traço
+        semestreTexto: tcc.semestre_letivo_defesa || '—',
+      }))
+    },
+    // true se o TCC passa pelos TRÊS filtros ao mesmo tempo (&&). '' = "todos".
+    // O ListaRecurso chama esta função; como ela lê dados reativos desta tela,
+    // o computed do componente filho se recalcula quando um filtro muda.
+    passaFiltros(tcc) {
+      return (
+        (this.filtroStatus === '' || tcc.status === this.filtroStatus) &&
+        (this.filtroTipo === '' || tcc.tipo === this.filtroTipo) &&
+        (this.filtroSemestre === '' || tcc.semestre_letivo_defesa === this.filtroSemestre)
+      )
+    },
+    abrirDetalhe(tcc) {
+      this.$router.push({ name: 'tcc-detalhe', params: { id: tcc.id } })
     },
   },
 }
 </script>
+
+<style scoped>
+.filtro {
+  width: auto;
+  min-width: 11rem;
+}
+</style>
