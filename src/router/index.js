@@ -4,31 +4,33 @@ import EmBreveView from '../views/EmBreveView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
+
+  // Ao trocar de tela, volta ao topo da página (senão a pessoa continuaria
+  // "no meio" da lista da tela anterior)
+  scrollBehavior() {
+    return { top: 0 }
+  },
+
   routes: [
     { path: '/', name: 'painel', component: EmBreveView, meta: { titulo: 'Painel' } },
 
-    // Família /tccs: lista, cadastro e detalhes.
-    // A rota-pai não tem "component": é só um agrupador que repete o prefixo /tccs.
     {
       path: '/tccs',
       children: [
         {
-          path: '', // "página inicial" da família: /tccs
+          path: '',
           name: 'tccs',
-          // import() como FUNÇÃO = carregamento preguiçoso (a tela só é baixada quando visitada)
           component: () => import('../views/tccs/TccListView.vue'),
           meta: { titulo: 'TCCs' },
         },
         {
-          path: 'novo', // /tccs/novo
+          path: 'novo',
           name: 'tcc-novo',
           component: () => import('../views/tccs/TccFormView.vue'),
           meta: { titulo: 'Novo TCC' },
         },
         {
-          // :id é um parâmetro; (\\d+) é uma expressão regular que só aceita dígitos.
-          // A barra é escrita duas vezes porque estamos dentro de uma string JavaScript.
-          path: ':id(\\d+)', // /tccs/5, mas NÃO /tccs/abc
+          path: ':id(\\d+)',
           name: 'tcc-detalhe',
           component: () => import('../views/tccs/TccDetalheView.vue'),
           meta: { titulo: 'Detalhes do TCC' },
@@ -47,7 +49,6 @@ const router = createRouter({
       meta: { titulo: 'Unidades Acadêmicas' },
     },
 
-    // "Pega-tudo": qualquer endereço que nenhuma rota acima reconheceu cai na página 404.
     {
       path: '/:pathMatch(.*)*',
       name: 'nao-encontrado',
@@ -55,6 +56,12 @@ const router = createRouter({
       meta: { titulo: 'Página não encontrada' },
     },
   ],
+})
+
+// Guarda de navegação "depois de navegar": atualiza o título da aba do navegador
+// usando o meta.titulo da rota de destino ("to").
+router.afterEach((to) => {
+  document.title = to.meta.titulo ? `${to.meta.titulo} · Gestão de TCCs` : 'Gestão de TCCs'
 })
 
 export default router
