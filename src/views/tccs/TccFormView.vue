@@ -9,15 +9,10 @@
       </template>
     </PageHeader>
 
-    <!-- O formulário só aparece depois que as listas de alunos e professores chegam -->
     <EstadoCarregando v-if="carregandoOpcoes" texto="Carregando as opções do formulário..." />
 
     <MensagemErro v-else-if="erroOpcoes" :mensagem="erroOpcoes" @tentar-novamente="carregarOpcoes" />
 
-    <!--
-      novalidate: desliga os balões de validação nativos (a validação é a NOSSA, em português).
-      @submit.prevent: escuta o envio (botão OU Enter) e impede o navegador de recarregar a página.
-    -->
     <form v-else class="pilha" novalidate @submit.prevent="enviar">
       <div v-if="erroGeral" class="alerta alerta--erro" role="alert">
         <AppIcon nome="alert-circle" :tamanho="20" />
@@ -26,7 +21,6 @@
 
       <AppCard titulo="Informações do trabalho">
         <div class="pilha">
-          <!-- Cada campo: v-model com uma chave de "form" e o erro vindo de "erros" -->
           <CampoTexto
             v-model="form.titulo"
             nome="titulo"
@@ -150,7 +144,6 @@
       </p>
 
       <div class="linha">
-        <!-- Botão desabilitado durante o envio: impede o duplo clique (que criaria dois TCCs) -->
         <button type="submit" class="btn btn--primario" :disabled="enviando">
           {{ enviando ? 'Salvando...' : 'Cadastrar TCC' }}
         </button>
@@ -170,10 +163,10 @@ import MensagemErro from '../../components/ui/MensagemErro.vue'
 import PageHeader from '../../components/ui/PageHeader.vue'
 import StatusBadge from '../../components/ui/StatusBadge.vue'
 import { IDIOMAS, SEMESTRES, TIPOS } from '../../constants/tcc.js'
-import { alunosService, professoresService } from '../../services/recursos.js'
+import { alunosService, professoresService, tccsService } from '../../services/recursos.js'
+import { notificar } from '../../stores/notificacoes.js'
 
 // Campos obrigatórios e a mensagem de cada um quando estiverem vazios.
-// Fica FORA do componente porque não depende dele.
 const CAMPOS_OBRIGATORIOS = {
   titulo: 'Informe o título do trabalho.',
   resumo: 'Informe o resumo.',
@@ -187,8 +180,7 @@ const CAMPOS_OBRIGATORIOS = {
   segundo_membro: 'Selecione o segundo membro da banca.',
 }
 
-// Um formulário "em branco". Os nomes das chaves são os MESMOS que a API espera,
-// então na hora de enviar o objeto praticamente já é o corpo do POST.
+// Um formulário "em branco". Os nomes das chaves são os MESMOS que a API espera.
 function formularioVazio() {
   return {
     titulo: '',
@@ -220,7 +212,7 @@ export default {
   },
   data() {
     return {
-      form: formularioVazio(), // UM objeto para o formulário inteiro
+      form: formularioVazio(),
       erros: {}, // { campo: 'mensagem' }
       erroGeral: '',
       enviando: false,
@@ -231,14 +223,11 @@ export default {
     }
   },
   computed: {
-    // Ordena por nome (numa CÓPIA [...lista], para não alterar o array original)
-    // e transforma cada pessoa em { valor, rotulo }, o formato que o CampoSelect espera.
     opcoesAlunos() {
       return [...this.alunos]
         .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
         .map((aluno) => ({ valor: aluno.id, rotulo: `${aluno.nome} (${aluno.matricula})` }))
     },
-    // A MESMA lista de professores alimenta cinco selects
     opcoesProfessores() {
       return [...this.professores]
         .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
@@ -251,22 +240,17 @@ export default {
       return IDIOMAS
     },
     opcoesSemestre() {
-      // do mais recente para o mais antigo (o reverse atua no array novo criado pelo map)
       return SEMESTRES.map((semestre) => ({ valor: semestre, rotulo: semestre })).reverse()
     },
-    // Uma cópia "nova" do formulário a cada mudança; serve para o watcher abaixo.
     copiaDoForm() {
       return { ...this.form }
     },
   },
   watch: {
-    // Quando a pessoa corrige um campo, a mensagem de erro dele some.
-    // Observamos a CÓPIA (e não "form"): "form" é sempre o mesmo objeto, então o Vue entregaria
-    // "novo" e "antigo" iguais. A cópia é um objeto novo a cada mudança: dá para comparar.
     copiaDoForm(novo, antigo) {
       for (const campo of Object.keys(novo)) {
         if (novo[campo] !== antigo[campo] && this.erros[campo]) {
-          delete this.erros[campo] // no Vue 3 o delete funciona direto (no Vue 2 era this.$delete)
+          delete this.erros[campo]
         }
       }
     },
@@ -280,7 +264,6 @@ export default {
       this.erroOpcoes = ''
 
       try {
-        // Duas listas em paralelo (padrão do T05)
         const [alunos, professores] = await Promise.all([
           alunosService.listar(),
           professoresService.listar(),
@@ -294,21 +277,16 @@ export default {
       }
     },
 
-    // Devolve um objeto { campo: 'mensagem' } com os problemas encontrados.
-    // Não altera nada: quem decide o que fazer com os erros é o enviar().
     validar() {
       const erros = {}
       const f = this.form
 
       for (const [campo, mensagem] of Object.entries(CAMPOS_OBRIGATORIOS)) {
-        // String(...) evita erro se o valor não for texto; trim() faz "   " contar como vazio
         if (!String(f[campo]).trim()) {
           erros[campo] = mensagem
         }
       }
 
-      // Regras entre campos (escolhas nossas; o backend não as exige).
-      // Só valem se o primeiro campo estiver preenchido: dois vazios não são "iguais".
       if (f.primeiro_membro && f.primeiro_membro === f.segundo_membro) {
         erros.segundo_membro = 'Os dois membros da banca devem ser pessoas diferentes.'
       }
@@ -319,8 +297,6 @@ export default {
       return erros
     },
 
-    // O Vue atualiza a tela de forma assíncrona: $nextTick espera as mensagens de erro serem
-    // desenhadas; só então procuramos o primeiro campo marcado e levamos o cursor até ele.
     focarPrimeiroErro() {
       this.$nextTick(() => {
         const campo = document.querySelector('[aria-invalid="true"]')
@@ -328,18 +304,68 @@ export default {
       })
     },
 
-    // VERSÃO PROVISÓRIA: só valida. O envio de verdade vem no passo 5.
-    enviar() {
+    // Transforma o formulário no corpo do POST. Dois cuidados:
+    // 1) campos opcionais VAZIOS não são enviados (o "" do coorientador não é um id válido);
+    // 2) espaços nas pontas do texto são removidos (trim).
+    // entries -> map (trim) -> filter (descarta vazios) -> fromEntries (volta a ser objeto)
+    montarPayload() {
+      const entradas = Object.entries(this.form)
+        .map(([campo, valor]) => [campo, typeof valor === 'string' ? valor.trim() : valor])
+        .filter(([, valor]) => valor !== '') // [, valor]: ignora o 1º item do par e pega o 2º
+
+      return Object.fromEntries(entradas)
+    },
+
+    // O DRF responde { campo: ['mensagem', ...] }. Ficamos com a primeira mensagem de cada campo,
+    // que é o formato que os componentes de campo esperam: { campo: 'mensagem' }.
+    errosDoServidor(detalhes) {
+      // Protege contra respostas que não sejam um objeto (por exemplo, uma página de erro em HTML)
+      if (!detalhes || typeof detalhes !== 'object') {
+        return {}
+      }
+
+      return Object.fromEntries(
+        Object.entries(detalhes).map(([campo, mensagens]) => [
+          campo,
+          Array.isArray(mensagens) ? mensagens[0] : String(mensagens),
+        ]),
+      )
+    },
+
+    async enviar() {
+      if (this.enviando) return // proteção extra contra o duplo clique
+
       this.erroGeral = ''
-      this.erros = this.validar()
+      this.erros = this.validar() // 1) valida no navegador
 
       if (Object.keys(this.erros).length > 0) {
         this.erroGeral = 'Corrija os campos destacados antes de continuar.'
         this.focarPrimeiroErro()
-        return
+        return // nada é enviado
       }
 
-      console.log('Formulário válido. Pronto para enviar:', { ...this.form })
+      this.enviando = true
+
+      try {
+        // 2) POST /api/tccs/ (o serviço do T05 devolve o TCC criado)
+        await tccsService.criar(this.montarPayload())
+        notificar('TCC cadastrado com sucesso!') // o toast sobrevive à troca de tela
+        this.$router.push({ name: 'tccs' })
+      } catch (erro) {
+        if (erro.response && erro.response.status === 400) {
+          // O servidor recusou campos específicos: cada mensagem vai para o seu campo.
+          // erro.detalhes foi guardado pelo interceptor do T05.
+          this.erros = this.errosDoServidor(erro.detalhes)
+          this.erroGeral = 'O servidor recusou alguns campos. Confira as mensagens abaixo.'
+          this.focarPrimeiroErro()
+        } else {
+          // Servidor fora do ar, erro 500 etc.: a mensagem já vem traduzida pelo interceptor.
+          // O formulário NÃO é limpo: a pessoa não perde o que digitou.
+          this.erroGeral = erro.mensagem || 'Não foi possível cadastrar o TCC.'
+        }
+      } finally {
+        this.enviando = false // sempre libera o botão
+      }
     },
   },
 }
