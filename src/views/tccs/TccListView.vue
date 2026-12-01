@@ -86,7 +86,7 @@ export default {
         { chave: 'arquivo', rotulo: 'PDF' },
       ],
       // '' significa "todos" em cada filtro
-      filtroStatus: '',
+      filtroStatus: this.$route.query.status || '',
       filtroTipo: '',
       filtroSemestre: '',
     }

@@ -118,6 +118,7 @@ export default {
         rotulo: status.rotulo,
         valor: this.estatisticas.por_status[status.rotulo] || 0,
         cor: `var(--status-${status.valor}-cor)`,
+        destino: { name: 'tccs', query: { status: status.valor } },
       }))
     },
 

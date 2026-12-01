@@ -1,21 +1,8 @@
 <template>
   <div class="donut">
-    <!--
-      viewBox="0 0 42 42": o "papel" do desenho tem 42 x 42 unidades; o CSS escolhe o tamanho real
-      e o SVG escala sozinho. role="img" + aria-label descrevem o gráfico em palavras.
-    -->
     <svg class="donut__svg" viewBox="0 0 42 42" role="img" :aria-label="descricao">
-      <!-- rotate(-90) gira o conjunto para a primeira fatia começar às 12 horas (um círculo SVG começa às 3) -->
       <g transform="rotate(-90 21 21)">
-        <!-- O anel cinza completo: o "trilho" da rosca -->
         <circle class="donut__fundo" cx="21" cy="21" r="15.9155" fill="none" stroke-width="6" />
-
-        <!--
-          Um <circle> por fatia, todos com o mesmo centro e o raio 15,9155 (circunferência ~ 100).
-          Sem preenchimento e com traço grosso. dasharray "30 70" = 30 unidades desenhadas, 70 vazias.
-          dashoffset empurra o começo do traço para a posição certa (o acumulado, negativo).
-          A cor vai por :style com var(--...), reaproveitando as variáveis do tema.
-        -->
         <circle
           v-for="fatia in fatias"
           :key="fatia.rotulo"
@@ -28,22 +15,31 @@
           :stroke-dasharray="`${fatia.percentual} ${100 - fatia.percentual}`"
           :stroke-dashoffset="fatia.deslocamento"
         >
-          <!-- A dica ao parar o mouse (e lida por leitores de tela) -->
           <title>{{ fatia.rotulo }}: {{ fatia.valor }}</title>
         </circle>
       </g>
-      <!-- O total no centro e o texto pequeno embaixo -->
       <text x="21" y="22.5" text-anchor="middle" class="donut__total">{{ total }}</text>
       <text x="21" y="27" text-anchor="middle" class="donut__sub">{{ rotuloCentro }}</text>
     </svg>
 
-    <!-- A legenda lista TODOS os itens (inclusive os de valor 0, que não têm fatia) -->
     <ul class="legenda">
       <li v-for="item in dados" :key="item.rotulo" class="legenda__item">
-        <span class="legenda__cor" :style="{ background: item.cor }"></span>
-        <span class="legenda__texto">{{ item.rotulo }}</span>
-        <strong>{{ item.valor }}</strong>
-        <span class="texto-suave">({{ percentualDe(item.valor) }}%)</span>
+        <!--
+          NOVO: se o item tem "destino" (um destino do Vue Router, como { name: 'tccs', query: {...} }),
+          a linha da legenda vira um link. Sem "destino", continua sendo texto, como no T10.
+        -->
+        <RouterLink v-if="item.destino" :to="item.destino" class="legenda__link">
+          <span class="legenda__cor" :style="{ background: item.cor }"></span>
+          <span class="legenda__texto">{{ item.rotulo }}</span>
+          <strong>{{ item.valor }}</strong>
+          <span class="texto-suave">({{ percentualDe(item.valor) }}%)</span>
+        </RouterLink>
+        <template v-else>
+          <span class="legenda__cor" :style="{ background: item.cor }"></span>
+          <span class="legenda__texto">{{ item.rotulo }}</span>
+          <strong>{{ item.valor }}</strong>
+          <span class="texto-suave">({{ percentualDe(item.valor) }}%)</span>
+        </template>
       </li>
     </ul>
   </div>
@@ -53,32 +49,29 @@
 export default {
   name: 'DonutChart',
   props: {
-    dados: { type: Array, required: true }, // [{ rotulo, valor, cor }]
+    // [{ rotulo, valor, cor, destino? }]. O "destino" é opcional.
+    dados: { type: Array, required: true },
     rotuloCentro: { type: String, default: 'total' },
   },
   computed: {
-    // Soma de todos os valores (reduce)
     total() {
       return this.dados.reduce((soma, item) => soma + item.valor, 0)
     },
 
-    // Uma "fatia" por item com valor > 0, com o percentual e onde ela começa
     fatias() {
       let acumulado = 0
 
       return this.dados
-        .filter((item) => item.valor > 0) // sem fatia para valor 0
+        .filter((item) => item.valor > 0)
         .map((item) => {
           const percentual = (item.valor / this.total) * 100
-          // deslocamento negativo = a fatia começa depois de tudo o que já foi desenhado
           const fatia = { ...item, percentual, deslocamento: -acumulado }
 
-          acumulado += percentual // a próxima fatia começa onde esta termina
+          acumulado += percentual
           return fatia
         })
     },
 
-    // Texto para leitores de tela
     descricao() {
       const partes = this.dados.map((item) => `${item.rotulo}: ${item.valor}`)
       return `Gráfico de rosca com ${this.total} no total. ${partes.join('; ')}.`
@@ -142,5 +135,17 @@ export default {
 }
 .legenda__texto {
   flex: 1;
+}
+/* NOVO: a linha-link ocupa a linha inteira e mantém o mesmo visual */
+.legenda__link {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+.legenda__link:hover .legenda__texto {
+  text-decoration: underline;
 }
 </style>
