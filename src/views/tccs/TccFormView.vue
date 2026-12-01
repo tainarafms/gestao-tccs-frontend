@@ -138,6 +138,23 @@
         </div>
       </AppCard>
 
+      <!-- NOVO: o campo do PDF. v-model="arquivo" guarda o File (ou null) neste componente. -->
+      <AppCard titulo="Arquivo do trabalho">
+        <CampoArquivo
+          v-model="arquivo"
+          nome="arquivo"
+          rotulo="PDF do trabalho"
+          ajuda="Opcional por enquanto: dá para anexar depois, na tela de detalhes."
+          :erro="erros.arquivo"
+        />
+
+        <!-- A barra só aparece durante um envio COM arquivo. -->
+        <div v-if="enviando && arquivo" class="pilha">
+          <progress class="progresso" :value="progresso" max="100"></progress>
+          <span class="texto-suave">Enviando o arquivo... {{ progresso }}%</span>
+        </div>
+      </AppCard>
+
       <p class="texto-suave">
         O TCC será criado com o status <StatusBadge status="0" />. A troca de status é feita na tela de
         detalhes.
@@ -156,6 +173,7 @@
 <script>
 import AppCard from '../../components/ui/AppCard.vue'
 import AppIcon from '../../components/ui/AppIcon.vue'
+import CampoArquivo from '../../components/forms/CampoArquivo.vue'
 import CampoSelect from '../../components/forms/CampoSelect.vue'
 import CampoTexto from '../../components/forms/CampoTexto.vue'
 import EstadoCarregando from '../../components/ui/EstadoCarregando.vue'
@@ -203,6 +221,7 @@ export default {
   components: {
     AppCard,
     AppIcon,
+    CampoArquivo,
     CampoSelect,
     CampoTexto,
     EstadoCarregando,
@@ -213,6 +232,9 @@ export default {
   data() {
     return {
       form: formularioVazio(),
+      // O arquivo fica FORA do objeto "form": um File não é texto e não faz parte dos campos de texto.
+      arquivo: null,
+      progresso: 0, // percentual do envio do arquivo (0 a 100)
       erros: {}, // { campo: 'mensagem' }
       erroGeral: '',
       enviando: false,
@@ -253,6 +275,10 @@ export default {
           delete this.erros[campo]
         }
       }
+    },
+    // Quando a pessoa escolhe ou remove o arquivo, o erro do servidor para esse campo some
+    arquivo() {
+      delete this.erros.arquivo
     },
   },
   created() {
@@ -304,22 +330,41 @@ export default {
       })
     },
 
-    // Transforma o formulário no corpo do POST. Dois cuidados:
-    // 1) campos opcionais VAZIOS não são enviados (o "" do coorientador não é um id válido);
-    // 2) espaços nas pontas do texto são removidos (trim).
-    // entries -> map (trim) -> filter (descarta vazios) -> fromEntries (volta a ser objeto)
+    // Campos de texto sem os vazios (T07). Continua sendo a base do FormData.
     montarPayload() {
       const entradas = Object.entries(this.form)
         .map(([campo, valor]) => [campo, typeof valor === 'string' ? valor.trim() : valor])
-        .filter(([, valor]) => valor !== '') // [, valor]: ignora o 1º item do par e pega o 2º
+        .filter(([, valor]) => valor !== '')
 
       return Object.fromEntries(entradas)
     },
 
-    // O DRF responde { campo: ['mensagem', ...] }. Ficamos com a primeira mensagem de cada campo,
-    // que é o formato que os componentes de campo esperam: { campo: 'mensagem' }.
+    // Mesmo conteúdo do montarPayload, mas em formato MULTIPART, com o arquivo.
+    // append converte tudo em texto, por isso os campos vazios NÃO podem ser anexados.
+    montarFormData() {
+      const dados = new FormData()
+
+      for (const [campo, valor] of Object.entries(this.montarPayload())) {
+        dados.append(campo, valor)
+      }
+
+      // O arquivo só é anexado se existir
+      if (this.arquivo) {
+        dados.append('arquivo', this.arquivo)
+      }
+
+      return dados
+    },
+
+    // O Axios chama esta função várias vezes durante o envio (onUploadProgress).
+    // evento.loaded = bytes já enviados; evento.total = bytes no total.
+    atualizarProgresso(evento) {
+      if (evento.total) {
+        this.progresso = Math.round((evento.loaded * 100) / evento.total)
+      }
+    },
+
     errosDoServidor(detalhes) {
-      // Protege contra respostas que não sejam um objeto (por exemplo, uma página de erro em HTML)
       if (!detalhes || typeof detalhes !== 'object') {
         return {}
       }
@@ -333,38 +378,36 @@ export default {
     },
 
     async enviar() {
-      if (this.enviando) return // proteção extra contra o duplo clique
+      if (this.enviando) return
 
       this.erroGeral = ''
-      this.erros = this.validar() // 1) valida no navegador
+      this.erros = this.validar()
 
       if (Object.keys(this.erros).length > 0) {
         this.erroGeral = 'Corrija os campos destacados antes de continuar.'
         this.focarPrimeiroErro()
-        return // nada é enviado
+        return
       }
 
       this.enviando = true
+      this.progresso = 0 // zera a barra a cada novo envio
 
       try {
-        // 2) POST /api/tccs/ (o serviço do T05 devolve o TCC criado)
-        await tccsService.criar(this.montarPayload())
-        notificar('TCC cadastrado com sucesso!') // o toast sobrevive à troca de tela
+        // Agora o envio é SEMPRE multipart (com ou sem arquivo): um só caminho, mais simples.
+        // Passamos a função (sem parênteses!) que o Axios chamará a cada avanço do envio.
+        await tccsService.criar(this.montarFormData(), { onUploadProgress: this.atualizarProgresso })
+        notificar('TCC cadastrado com sucesso!')
         this.$router.push({ name: 'tccs' })
       } catch (erro) {
         if (erro.response && erro.response.status === 400) {
-          // O servidor recusou campos específicos: cada mensagem vai para o seu campo.
-          // erro.detalhes foi guardado pelo interceptor do T05.
           this.erros = this.errosDoServidor(erro.detalhes)
           this.erroGeral = 'O servidor recusou alguns campos. Confira as mensagens abaixo.'
           this.focarPrimeiroErro()
         } else {
-          // Servidor fora do ar, erro 500 etc.: a mensagem já vem traduzida pelo interceptor.
-          // O formulário NÃO é limpo: a pessoa não perde o que digitou.
           this.erroGeral = erro.mensagem || 'Não foi possível cadastrar o TCC.'
         }
       } finally {
-        this.enviando = false // sempre libera o botão
+        this.enviando = false
       }
     },
   },
