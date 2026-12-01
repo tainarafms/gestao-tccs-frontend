@@ -17,7 +17,6 @@ export function criarRecurso(caminho) {
     },
 
     // POST /api/<recurso>/   (dados pode ser um objeto, para JSON, ou um FormData)
-    // "config" é opcional: usaremos para acompanhar o progresso do envio.
     async criar(dados, config = {}) {
       const resposta = await api.post(caminho, dados, config)
       return resposta.data
@@ -43,18 +42,20 @@ export const professoresService = criarRecurso('professores/')
 
 // O serviço de TCCs = as operações padrão + operações próprias.
 export const tccsService = {
-  // Spread (T01): copia para este objeto listar, buscar, criar e atualizar
   ...criarRecurso('tccs/'),
 
-  // PATCH multipart: anexa (ou substitui) o PDF de um TCC que já existe.
-  // Será usado na tela de detalhes (T09).
+  // PATCH multipart: anexa (ou substitui) o PDF de um TCC que já existe (T08/T09).
   async enviarArquivo(id, arquivo, config = {}) {
     const dados = new FormData()
     dados.append('arquivo', arquivo)
 
-    // Nenhum Content-Type é escrito à mão: o Axios percebe o FormData e deixa o
-    // NAVEGADOR gerar o cabeçalho com a "boundary" certa.
     const resposta = await api.patch(`tccs/${id}/`, dados, config)
+    return resposta.data
+  },
+
+  // GET /api/tccs/estatisticas/  (um objeto com 10 chaves; veja o passo 1)
+  async estatisticas() {
+    const resposta = await api.get('tccs/estatisticas/')
     return resposta.data
   },
 }
