@@ -1,15 +1,20 @@
 <template>
   <div class="pilha">
+    <!-- O título e o subtítulo mudam conforme o modo (criar ou editar) -->
     <PageHeader
-      titulo="Novo TCC"
-      subtitulo="Preencha os dados do trabalho. Os campos com * são obrigatórios."
+      :titulo="modoEdicao ? `Editar TCC #${id}` : 'Novo TCC'"
+      :subtitulo="
+        modoEdicao
+          ? 'Altere os dados e salve. O PDF é gerenciado na tela de detalhes.'
+          : 'Preencha os dados do trabalho. Os campos com * são obrigatórios.'
+      "
     >
       <template #acoes>
-        <RouterLink class="btn btn--contorno" :to="{ name: 'tccs' }">Cancelar</RouterLink>
+        <RouterLink class="btn btn--contorno" :to="destinoCancelar">Cancelar</RouterLink>
       </template>
     </PageHeader>
 
-    <EstadoCarregando v-if="carregandoOpcoes" texto="Carregando as opções do formulário..." />
+    <EstadoCarregando v-if="carregandoOpcoes" texto="Carregando o formulário..." />
 
     <MensagemErro v-else-if="erroOpcoes" :mensagem="erroOpcoes" @tentar-novamente="carregarOpcoes" />
 
@@ -138,8 +143,8 @@
         </div>
       </AppCard>
 
-      <!-- NOVO: o campo do PDF. v-model="arquivo" guarda o File (ou null) neste componente. -->
-      <AppCard titulo="Arquivo do trabalho">
+      <!-- O cartão do PDF só existe no cadastro: na edição, o PDF é gerenciado na tela de detalhes -->
+      <AppCard v-if="!modoEdicao" titulo="Arquivo do trabalho">
         <CampoArquivo
           v-model="arquivo"
           nome="arquivo"
@@ -148,23 +153,22 @@
           :erro="erros.arquivo"
         />
 
-        <!-- A barra só aparece durante um envio COM arquivo. -->
         <div v-if="enviando && arquivo" class="pilha">
           <progress class="progresso" :value="progresso" max="100"></progress>
           <span class="texto-suave">Enviando o arquivo... {{ progresso }}%</span>
         </div>
       </AppCard>
 
-      <p class="texto-suave">
+      <p v-if="!modoEdicao" class="texto-suave">
         O TCC será criado com o status <StatusBadge status="0" />. A troca de status é feita na tela de
         detalhes.
       </p>
 
       <div class="linha">
         <button type="submit" class="btn btn--primario" :disabled="enviando">
-          {{ enviando ? 'Salvando...' : 'Cadastrar TCC' }}
+          {{ enviando ? 'Salvando...' : modoEdicao ? 'Salvar alterações' : 'Cadastrar TCC' }}
         </button>
-        <RouterLink class="btn btn--contorno" :to="{ name: 'tccs' }">Cancelar</RouterLink>
+        <RouterLink class="btn btn--contorno" :to="destinoCancelar">Cancelar</RouterLink>
       </div>
     </form>
   </div>
@@ -232,10 +236,9 @@ export default {
   data() {
     return {
       form: formularioVazio(),
-      // O arquivo fica FORA do objeto "form": um File não é texto e não faz parte dos campos de texto.
       arquivo: null,
-      progresso: 0, // percentual do envio do arquivo (0 a 100)
-      erros: {}, // { campo: 'mensagem' }
+      progresso: 0,
+      erros: {},
       erroGeral: '',
       enviando: false,
       alunos: [],
@@ -245,6 +248,18 @@ export default {
     }
   },
   computed: {
+    // NOVO: a rota /tccs/:id/editar tem o parâmetro "id"; a rota /tccs/novo não tem.
+    // É isso que diferencia os dois modos.
+    modoEdicao() {
+      return Boolean(this.$route.params.id)
+    },
+    id() {
+      return Number(this.$route.params.id)
+    },
+    // NOVO: o botão Cancelar volta para onde a pessoa estava (detalhes, ao editar; lista, ao criar)
+    destinoCancelar() {
+      return this.modoEdicao ? { name: 'tcc-detalhe', params: { id: this.id } } : { name: 'tccs' }
+    },
     opcoesAlunos() {
       return [...this.alunos]
         .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
@@ -276,7 +291,6 @@ export default {
         }
       }
     },
-    // Quando a pessoa escolhe ou remove o arquivo, o erro do servidor para esse campo some
     arquivo() {
       delete this.erros.arquivo
     },
@@ -290,16 +304,32 @@ export default {
       this.erroOpcoes = ''
 
       try {
-        const [alunos, professores] = await Promise.all([
-          alunosService.listar(),
-          professoresService.listar(),
-        ])
+        // No cadastro, são duas listas. Na edição, entra um TERCEIRO pedido: o próprio TCC.
+        const pedidos = [alunosService.listar(), professoresService.listar()]
+        if (this.modoEdicao) {
+          pedidos.push(tccsService.buscar(this.id))
+        }
+
+        // Promise.all espera TODOS em paralelo; "tcc" fica undefined no cadastro
+        const [alunos, professores, tcc] = await Promise.all(pedidos)
         this.alunos = alunos
         this.professores = professores
+
+        if (tcc) {
+          this.preencherForm(tcc)
+        }
       } catch (erro) {
-        this.erroOpcoes = erro.mensagem || 'Não foi possível carregar as opções do formulário.'
+        this.erroOpcoes = erro.mensagem || 'Não foi possível carregar o formulário.'
       } finally {
         this.carregandoOpcoes = false
+      }
+    },
+
+    // NOVO: copia os dados do TCC para o formulário.
+    // "??" troca null/undefined (campo opcional vazio, como o coorientador) por '' (nada escolhido).
+    preencherForm(tcc) {
+      for (const campo of Object.keys(this.form)) {
+        this.form[campo] = tcc[campo] ?? ''
       }
     },
 
@@ -313,10 +343,12 @@ export default {
         }
       }
 
-      if (f.primeiro_membro && f.primeiro_membro === f.segundo_membro) {
+      // String(...) nas comparações: ao EDITAR, um campo preenchido pelo TCC é um NÚMERO (3),
+      // mas depois de a pessoa mexer no select ele passa a ser TEXTO ("3"). 3 !== "3".
+      if (f.primeiro_membro && String(f.primeiro_membro) === String(f.segundo_membro)) {
         erros.segundo_membro = 'Os dois membros da banca devem ser pessoas diferentes.'
       }
-      if (f.coorientador && f.coorientador === f.orientador) {
+      if (f.coorientador && String(f.coorientador) === String(f.orientador)) {
         erros.coorientador = 'O coorientador deve ser diferente do orientador.'
       }
 
@@ -330,7 +362,6 @@ export default {
       })
     },
 
-    // Campos de texto sem os vazios (T07). Continua sendo a base do FormData.
     montarPayload() {
       const entradas = Object.entries(this.form)
         .map(([campo, valor]) => [campo, typeof valor === 'string' ? valor.trim() : valor])
@@ -339,8 +370,19 @@ export default {
       return Object.fromEntries(entradas)
     },
 
-    // Mesmo conteúdo do montarPayload, mas em formato MULTIPART, com o arquivo.
-    // append converte tudo em texto, por isso os campos vazios NÃO podem ser anexados.
+    // NOVO: o corpo do PATCH na edição. Igual ao do cadastro, com um cuidado:
+    // um campo opcional ESVAZIADO é descartado pelo montarPayload, e o PATCH não saberia
+    // que a pessoa quis tirar o coorientador. Então dizemos isso explicitamente com null.
+    montarPayloadEdicao() {
+      const payload = this.montarPayload()
+
+      if (!('coorientador' in payload)) {
+        payload.coorientador = null
+      }
+
+      return payload
+    },
+
     montarFormData() {
       const dados = new FormData()
 
@@ -348,7 +390,6 @@ export default {
         dados.append(campo, valor)
       }
 
-      // O arquivo só é anexado se existir
       if (this.arquivo) {
         dados.append('arquivo', this.arquivo)
       }
@@ -356,8 +397,6 @@ export default {
       return dados
     },
 
-    // O Axios chama esta função várias vezes durante o envio (onUploadProgress).
-    // evento.loaded = bytes já enviados; evento.total = bytes no total.
     atualizarProgresso(evento) {
       if (evento.total) {
         this.progresso = Math.round((evento.loaded * 100) / evento.total)
@@ -390,21 +429,27 @@ export default {
       }
 
       this.enviando = true
-      this.progresso = 0 // zera a barra a cada novo envio
+      this.progresso = 0
 
       try {
-        // Agora o envio é SEMPRE multipart (com ou sem arquivo): um só caminho, mais simples.
-        // Passamos a função (sem parênteses!) que o Axios chamará a cada avanço do envio.
-        await tccsService.criar(this.montarFormData(), { onUploadProgress: this.atualizarProgresso })
-        notificar('TCC cadastrado com sucesso!')
-        this.$router.push({ name: 'tccs' })
+        if (this.modoEdicao) {
+          // EDITAR: PATCH em /api/tccs/<id>/ (o serviço atualizar do T05)
+          await tccsService.atualizar(this.id, this.montarPayloadEdicao())
+          notificar('TCC atualizado com sucesso!')
+          this.$router.push({ name: 'tcc-detalhe', params: { id: this.id } })
+        } else {
+          // CADASTRAR: POST multipart (T08)
+          await tccsService.criar(this.montarFormData(), { onUploadProgress: this.atualizarProgresso })
+          notificar('TCC cadastrado com sucesso!')
+          this.$router.push({ name: 'tccs' })
+        }
       } catch (erro) {
         if (erro.response && erro.response.status === 400) {
           this.erros = this.errosDoServidor(erro.detalhes)
           this.erroGeral = 'O servidor recusou alguns campos. Confira as mensagens abaixo.'
           this.focarPrimeiroErro()
         } else {
-          this.erroGeral = erro.mensagem || 'Não foi possível cadastrar o TCC.'
+          this.erroGeral = erro.mensagem || 'Não foi possível salvar o TCC.'
         }
       } finally {
         this.enviando = false
