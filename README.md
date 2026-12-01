@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/img/banner.svg" width="100%" alt="Gestão de TCCs: front-end do Sistema de Gestão de Trabalhos de Conclusão de Curso">
+  <img src="docs/banner.svg" width="100%" alt="Gestão de TCCs: front-end do Sistema de Gestão de Trabalhos de Conclusão de Curso">
 </p>
 
 <div align="center">
@@ -24,7 +24,7 @@
 
 <br>
 
-<p align="center"><img src="docs/img/divisor.svg" width="100%" height="8" alt=""></p>
+<p align="center"><img src="docs/divisor.svg" width="100%" height="8" alt=""></p>
 
 ## Sobre o projeto
 
@@ -125,7 +125,7 @@ O back-end (API em Django REST Framework) foi fornecido pelo professor. **Este r
 
 <br>
 
-<p align="center"><img src="docs/img/divisor.svg" width="100%" height="8" alt=""></p>
+<p align="center"><img src="docs/divisor.svg" width="100%" height="8" alt=""></p>
 
 ## Tecnologias
 
@@ -142,7 +142,7 @@ O back-end (API em Django REST Framework) foi fornecido pelo professor. **Este r
 
 <br>
 
-<p align="center"><img src="docs/img/divisor.svg" width="100%" height="8" alt=""></p>
+<p align="center"><img src="docs/divisor.svg" width="100%" height="8" alt=""></p>
 
 ## Como rodar
 
@@ -234,7 +234,7 @@ No Linux e no macOS use `python3`. No Windows, reinstale o Python marcando a op�
 
 <br>
 
-<p align="center"><img src="docs/img/divisor.svg" width="100%" height="8" alt=""></p>
+<p align="center"><img src="docs/divisor.svg" width="100%" height="8" alt=""></p>
 
 ## Rotas da aplicação
 
@@ -253,7 +253,7 @@ No Linux e no macOS use `python3`. No Windows, reinstale o Python marcando a op�
 
 <br>
 
-<p align="center"><img src="docs/img/divisor.svg" width="100%" height="8" alt=""></p>
+<p align="center"><img src="docs/divisor.svg" width="100%" height="8" alt=""></p>
 
 ## Estrutura do projeto
 
@@ -290,7 +290,7 @@ src/
 
 <br>
 
-<p align="center"><img src="docs/img/divisor.svg" width="100%" height="8" alt=""></p>
+<p align="center"><img src="docs/divisor.svg" width="100%" height="8" alt=""></p>
 
 ## API consumida
 
@@ -308,7 +308,7 @@ Todas as chamadas partem de `VITE_API_URL` (`http://127.0.0.1:8000/api/` por pad
 
 <br>
 
-<p align="center"><img src="docs/img/divisor.svg" width="100%" height="8" alt=""></p>
+<p align="center"><img src="docs/divisor.svg" width="100%" height="8" alt=""></p>
 
 ## Equipe
 
@@ -345,7 +345,7 @@ Todas as chamadas partem de `VITE_API_URL` (`http://127.0.0.1:8000/api/` por pad
 
 <br>
 
-<p align="center"><img src="docs/img/divisor.svg" width="100%" height="8" alt=""></p>
+<p align="center"><img src="docs/divisor.svg" width="100%" height="8" alt=""></p>
 
 ## Licença
 
