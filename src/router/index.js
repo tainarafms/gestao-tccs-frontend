@@ -1,5 +1,4 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import EmBreveView from '../views/EmBreveView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -9,7 +8,12 @@ const router = createRouter({
   },
 
   routes: [
-    { path: '/', name: 'painel', component: EmBreveView, meta: { titulo: 'Painel' } },
+    {
+      path: '/',
+      name: 'painel',
+      component: () => import('../views/PainelView.vue'),
+      meta: { titulo: 'Painel' },
+    },
 
     {
       path: '/tccs',
