@@ -2,6 +2,9 @@
   <div class="pilha">
     <PageHeader :titulo="`TCC #${id}`" :subtitulo="tcc ? tcc.titulo : ''">
       <template #acoes>
+        <RouterLink v-if="tcc" class="btn btn--primario" :to="{ name: 'tcc-editar', params: { id } }">
+          Editar
+        </RouterLink>
         <RouterLink class="btn btn--contorno" :to="{ name: 'tccs' }">← Voltar para a lista</RouterLink>
       </template>
     </PageHeader>

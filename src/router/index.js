@@ -36,6 +36,12 @@ const router = createRouter({
           component: () => import('../views/tccs/TccDetalheView.vue'),
           meta: { titulo: 'Detalhes do TCC' },
         },
+        {
+          path: ':id(\\d+)/editar',
+          name: 'tcc-editar',
+          component: () => import('../views/tccs/TccFormView.vue'),
+          meta: { titulo: 'Editar TCC' },
+        },
       ],
     },
 
