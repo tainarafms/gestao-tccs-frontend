@@ -6,7 +6,6 @@
       </template>
     </PageHeader>
 
-    <!-- Os QUATRO desfechos do carregamento: carregando, não encontrado, erro e dados -->
     <AppCard v-if="carregando">
       <EstadoCarregando texto="Carregando o TCC..." />
     </AppCard>
@@ -19,7 +18,6 @@
 
     <MensagemErro v-else-if="erro" :mensagem="erro" @tentar-novamente="carregar" />
 
-    <!-- <template v-else-if> é um AGRUPADOR INVISÍVEL: aplica a condição a vários cartões sem criar elemento extra -->
     <template v-else-if="tcc">
       <AppCard titulo="Resumo">
         <div class="pilha">
@@ -32,7 +30,6 @@
 
       <div class="grid grid--2">
         <AppCard titulo="Informações">
-          <!-- dl/dt/dd: a "lista de definição" do HTML, semanticamente correta para pares rótulo: valor -->
           <dl class="dados">
             <div>
               <dt>Tipo</dt>
@@ -86,10 +83,8 @@
             <StatusBadge :status="tcc.status" />
           </div>
 
-          <!-- v-model de componente: statusEscolhido guarda a escolha, ainda NÃO salva -->
           <StatusSelector v-model="statusEscolhido" :atual="tcc.status" :desabilitado="salvandoStatus" />
 
-          <!-- Confirmação DENTRO da página (sem modal): controlada pelo dado "confirmando" -->
           <div v-if="confirmando" class="alerta alerta--aviso" role="alert">
             <AppIcon nome="alert-circle" :tamanho="20" />
             <div class="confirmacao">
@@ -109,9 +104,43 @@
           </div>
 
           <div v-else class="linha">
-            <!-- Só habilita se a escolha for diferente do status atual -->
             <button class="btn btn--primario" :disabled="!statusMudou" @click="pedirConfirmacao">
               Alterar status
+            </button>
+          </div>
+        </div>
+      </AppCard>
+
+      <!-- NOVO: anexar ou substituir o PDF -->
+      <AppCard titulo="Arquivo do trabalho (PDF)">
+        <div class="pilha">
+          <!-- Com PDF: nome e link para abrir. Sem PDF: um aviso. -->
+          <div v-if="tcc.arquivo" class="linha">
+            <AppIcon nome="file-text" :tamanho="20" />
+            <strong class="nome-arquivo">{{ nomeDoArquivo }}</strong>
+            <a class="btn btn--contorno btn--pequeno" :href="tcc.arquivo" target="_blank" rel="noopener">
+              <AppIcon nome="external-link" :tamanho="14" />
+              Abrir PDF
+            </a>
+          </div>
+          <p v-else class="texto-suave">Nenhum PDF foi anexado a este TCC.</p>
+
+          <!-- O CampoArquivo do T08, reaproveitado: validação, arrastar e soltar -->
+          <CampoArquivo
+            v-model="novoArquivo"
+            nome="novo-arquivo"
+            :rotulo="tcc.arquivo ? 'Substituir o PDF' : 'Anexar um PDF'"
+            :erro="erroArquivo"
+          />
+
+          <div v-if="enviandoArquivo" class="pilha">
+            <progress class="progresso" :value="progressoArquivo" max="100"></progress>
+            <span class="texto-suave">Enviando o arquivo... {{ progressoArquivo }}%</span>
+          </div>
+
+          <div class="linha">
+            <button class="btn btn--primario" :disabled="!novoArquivo || enviandoArquivo" @click="enviarPdf">
+              {{ textoBotaoPdf }}
             </button>
           </div>
         </div>
@@ -123,6 +152,7 @@
 <script>
 import AppCard from '../../components/ui/AppCard.vue'
 import AppIcon from '../../components/ui/AppIcon.vue'
+import CampoArquivo from '../../components/forms/CampoArquivo.vue'
 import EstadoCarregando from '../../components/ui/EstadoCarregando.vue'
 import EstadoVazio from '../../components/ui/EstadoVazio.vue'
 import MensagemErro from '../../components/ui/MensagemErro.vue'
@@ -138,6 +168,7 @@ export default {
   components: {
     AppCard,
     AppIcon,
+    CampoArquivo,
     EstadoCarregando,
     EstadoVazio,
     MensagemErro,
@@ -153,13 +184,16 @@ export default {
       carregando: true,
       naoEncontrado: false,
       erro: '',
-      statusEscolhido: '', // o que está marcado no seletor
-      confirmando: false, // true enquanto a confirmação está na tela
-      salvandoStatus: false, // true enquanto o PATCH está em andamento
+      statusEscolhido: '',
+      confirmando: false,
+      salvandoStatus: false,
+      novoArquivo: null, // o PDF escolhido, ainda não enviado
+      enviandoArquivo: false,
+      progressoArquivo: 0,
+      erroArquivo: '', // erro do servidor para o campo "arquivo"
     }
   },
   computed: {
-    // O parâmetro da URL chega como texto (T04)
     id() {
       return Number(this.$route.params.id)
     },
@@ -173,14 +207,12 @@ export default {
       const aluno = this.alunosPorId[this.tcc.aluno]
       return aluno ? `${aluno.nome} (${aluno.matricula})` : '—'
     },
-    // "ia, saúde ,  dados" vira ['ia', 'saúde', 'dados']
     palavrasChave() {
       return this.tcc.palavras_chave
         .split(',')
         .map((palavra) => palavra.trim())
-        .filter((palavra) => palavra) // descarta pedaços vazios
+        .filter((palavra) => palavra)
     },
-    // O botão "Alterar status" só habilita se a escolha for diferente do status atual
     statusMudou() {
       return this.statusEscolhido !== this.tcc.status
     },
@@ -190,44 +222,53 @@ export default {
     rotuloEscolhido() {
       return rotuloDe(STATUS, this.statusEscolhido)
     },
+    // A API devolve a URL completa; o nome do arquivo é o último pedaço dela.
+    // decodeURIComponent desfaz a codificação de URL (%20 volta a ser espaço).
+    nomeDoArquivo() {
+      return decodeURIComponent(this.tcc.arquivo.split('/').pop())
+    },
+    textoBotaoPdf() {
+      if (this.enviandoArquivo) return 'Enviando...'
+      return this.tcc.arquivo ? 'Substituir PDF' : 'Enviar PDF'
+    },
   },
   watch: {
-    // Padrão do T04: roda na criação E a cada mudança do id.
-    // handler: 'carregar' é o NOME do método a chamar; immediate faz rodar já na criação.
     id: {
       handler: 'carregar',
       immediate: true,
     },
-    // Se a pessoa muda a escolha, a confirmação anterior deixa de valer
     statusEscolhido() {
       this.confirmando = false
+    },
+    // Escolher outro arquivo apaga o erro anterior do servidor
+    novoArquivo() {
+      this.erroArquivo = ''
     },
   },
   methods: {
     async carregar() {
-      const idPedido = this.id // guardamos o id DESTE pedido
+      const idPedido = this.id
       this.carregando = true
       this.erro = ''
       this.naoEncontrado = false
       this.tcc = null
+      this.novoArquivo = null // um PDF escolhido para outro TCC não pode "vazar" para este
 
       try {
-        // O TCC e as duas listas, EM PARALELO
         const [tcc, alunos, professores] = await Promise.all([
           tccsService.buscar(idPedido),
           alunosService.listar(),
           professoresService.listar(),
         ])
 
-        if (idPedido !== this.id) return // a pessoa já foi para outro TCC: descarta esta resposta
+        if (idPedido !== this.id) return
         this.tcc = tcc
         this.alunos = alunos
         this.professores = professores
-        this.statusEscolhido = tcc.status // o seletor começa marcado no status atual
+        this.statusEscolhido = tcc.status
       } catch (erro) {
         if (idPedido !== this.id) return
 
-        // O 404 é um desfecho ESPERADO, não um erro técnico: tem mensagem própria
         if (erro.response && erro.response.status === 404) {
           this.naoEncontrado = true
         } else {
@@ -238,7 +279,6 @@ export default {
       }
     },
 
-    // Procura o nome de um professor pelo id; trata id vazio (coorientador opcional)
     nomeProfessor(id) {
       if (!id) return '—'
       return this.professoresPorId[id]?.nome || '—'
@@ -250,27 +290,58 @@ export default {
 
     cancelarAlteracao() {
       this.confirmando = false
-      this.statusEscolhido = this.tcc.status // volta a escolha ao status atual
+      this.statusEscolhido = this.tcc.status
     },
 
     async confirmarAlteracao() {
       this.salvandoStatus = true
 
       try {
-        // PATCH parcial: só o campo status
         const atualizado = await tccsService.atualizar(this.tcc.id, { status: this.statusEscolhido })
 
-        // Atualização PESSIMISTA: a tela só muda DEPOIS da resposta, e a resposta
-        // (o TCC completo e atualizado) é a fonte da verdade.
         this.tcc = atualizado
         this.statusEscolhido = atualizado.status
         notificar(`Status alterado para ${atualizado.status_display}.`)
       } catch (erro) {
         notificar(erro.mensagem || 'Não foi possível alterar o status.', 'erro')
-        this.statusEscolhido = this.tcc.status // a tela continua verdadeira: nada mudou
+        this.statusEscolhido = this.tcc.status
       } finally {
         this.confirmando = false
         this.salvandoStatus = false
+      }
+    },
+
+    // Mesma ideia do progresso do T08
+    atualizarProgressoArquivo(evento) {
+      if (evento.total) {
+        this.progressoArquivo = Math.round((evento.loaded * 100) / evento.total)
+      }
+    },
+
+    async enviarPdf() {
+      this.enviandoArquivo = true
+      this.progressoArquivo = 0
+      this.erroArquivo = ''
+
+      try {
+        // PATCH multipart do T08: só o campo "arquivo"
+        const atualizado = await tccsService.enviarArquivo(this.tcc.id, this.novoArquivo, {
+          onUploadProgress: this.atualizarProgressoArquivo,
+        })
+
+        this.tcc = atualizado // agora tcc.arquivo aponta para o PDF novo
+        this.novoArquivo = null
+        notificar('PDF enviado com sucesso.')
+      } catch (erro) {
+        if (erro.response && erro.response.status === 400 && erro.detalhes && erro.detalhes.arquivo) {
+          // O servidor recusou o arquivo: a mensagem aparece dentro do campo
+          const mensagens = erro.detalhes.arquivo
+          this.erroArquivo = Array.isArray(mensagens) ? mensagens[0] : String(mensagens)
+        } else {
+          notificar(erro.mensagem || 'Não foi possível enviar o PDF.', 'erro')
+        }
+      } finally {
+        this.enviandoArquivo = false
       }
     },
   },
@@ -280,7 +351,7 @@ export default {
 <style scoped>
 .resumo {
   margin: 0;
-  white-space: pre-line; /* respeita as quebras de linha digitadas no resumo */
+  white-space: pre-line;
 }
 .chips {
   display: flex;
@@ -317,5 +388,11 @@ export default {
 }
 .confirmacao p {
   margin: 0 0 0.6rem;
+}
+.nome-arquivo {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>
