@@ -20,8 +20,8 @@ export default {
   data() {
     return {
       colunas: [
-        { chave: 'nome', rotulo: 'Nome' },
-        { chave: 'departamentoNome', rotulo: 'Departamento' },
+        { chave: 'nome', rotulo: 'Nome', ordenavel: true },
+        { chave: 'departamentoNome', rotulo: 'Departamento', ordenavel: true },
       ],
     }
   },

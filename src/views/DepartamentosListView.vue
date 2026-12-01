@@ -20,9 +20,9 @@ export default {
   data() {
     return {
       colunas: [
-        { chave: 'nome', rotulo: 'Nome' },
-        { chave: 'sigla', rotulo: 'Sigla' },
-        { chave: 'unidadeNome', rotulo: 'Unidade acadêmica' },
+        { chave: 'nome', rotulo: 'Nome', ordenavel: true },
+        { chave: 'sigla', rotulo: 'Sigla', ordenavel: true },
+        { chave: 'unidadeNome', rotulo: 'Unidade acadêmica', ordenavel: true },
       ],
       // "unidadeNome" é uma coluna ENRIQUECIDA; por estar aqui, dá para buscar por unidade
       camposBusca: ['nome', 'sigla', 'unidadeNome'],

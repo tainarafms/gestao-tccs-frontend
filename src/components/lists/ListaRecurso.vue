@@ -6,7 +6,6 @@
           <AppIcon nome="x" :tamanho="16" />
           Limpar busca
         </button>
-        <!-- Slot "acoes" REPASSADO ao PageHeader: a tela que usa a lista pode pôr botões aqui -->
         <slot name="acoes" />
       </template>
     </PageHeader>
@@ -15,45 +14,77 @@
       <div class="pilha">
         <div class="lista__controles">
           <SearchInput v-model="busca" :placeholder="placeholder" class="lista__busca" />
-          <!-- Slot "filtros": controles extras ao lado da busca (usado pela tela de TCCs) -->
           <slot name="filtros" />
         </div>
 
-        <!-- Cadeia de estados (a ordem importa): erro, carregando, vazio, tabela -->
         <MensagemErro v-if="erro" :mensagem="erro" @tentar-novamente="carregar" />
 
-        <!-- Spinner só na PRIMEIRA carga; nas buscas seguintes a tabela continua visível -->
         <EstadoCarregando v-else-if="carregando && linhas.length === 0" />
 
         <EstadoVazio v-else-if="linhasFiltradas.length === 0" mensagem="Nenhum resultado encontrado." />
 
-        <div v-else class="tabela-wrapper" :class="{ 'lista--atualizando': carregando }">
-          <table class="tabela">
-            <thead>
-              <tr>
-                <!-- A tabela é GERADA pelas colunas: nova coluna = novo item no array -->
-                <th v-for="coluna in colunas" :key="coluna.chave">{{ coluna.rotulo }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="linha in linhasFiltradas"
-                :key="linha.id"
-                :class="{ 'tabela__linha--clicavel': linhaClicavel }"
-                @click="aoClicar(linha)"
-              >
-                <td v-for="coluna in colunas" :key="coluna.chave">
+        <div v-else class="pilha">
+          <div class="tabela-wrapper" :class="{ 'lista--atualizando': carregando }">
+            <table class="tabela">
+              <thead>
+                <tr>
                   <!--
-                    SLOT COM ESCOPO: o filho (esta lista) ENVIA linha e coluna para quem usa.
-                    O conteúdo dentro do <slot> é o padrão, usado quando a tela não personaliza.
+                    Cabeçalho: se a coluna é "ordenavel", o título vira um BOTÃO que ordena por ela.
+                    aria-sort informa leitores de tela qual coluna está ordenada e em que direção
+                    (quando devolve null, o Vue remove o atributo).
                   -->
-                  <slot name="celula" :linha="linha" :coluna="coluna">
-                    {{ linha[coluna.chave] }}
-                  </slot>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+                  <th v-for="coluna in colunas" :key="coluna.chave" :aria-sort="ariaSort(coluna)">
+                    <button
+                      v-if="coluna.ordenavel"
+                      type="button"
+                      class="th-ordenar"
+                      @click="ordenarPor(coluna.chave)"
+                    >
+                      {{ coluna.rotulo }}
+                      <span class="th-ordenar__seta" aria-hidden="true">{{ indicador(coluna.chave) }}</span>
+                    </button>
+                    <template v-else>{{ coluna.rotulo }}</template>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <!-- Agora a tabela percorre linhasVisiveis (a página atual), não todas as linhas -->
+                <tr
+                  v-for="linha in linhasVisiveis"
+                  :key="linha.id"
+                  :class="{ 'tabela__linha--clicavel': linhaClicavel }"
+                  @click="aoClicar(linha)"
+                >
+                  <td v-for="coluna in colunas" :key="coluna.chave">
+                    <slot name="celula" :linha="linha" :coluna="coluna">
+                      {{ linha[coluna.chave] }}
+                    </slot>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Controles de página: só aparecem se houver mais de uma página -->
+          <nav v-if="totalPaginas > 1" class="paginacao" aria-label="Paginação da tabela">
+            <button
+              type="button"
+              class="btn btn--contorno btn--pequeno"
+              :disabled="paginaAtual === 1"
+              @click="pagina = paginaAtual - 1"
+            >
+              ← Anterior
+            </button>
+            <span class="texto-suave">Página {{ paginaAtual }} de {{ totalPaginas }}</span>
+            <button
+              type="button"
+              class="btn btn--contorno btn--pequeno"
+              :disabled="paginaAtual === totalPaginas"
+              @click="pagina = paginaAtual + 1"
+            >
+              Próxima →
+            </button>
+          </nav>
         </div>
 
         <p v-if="!erro && linhas.length > 0" class="texto-suave">Mostrando {{ resumo }}.</p>
@@ -75,51 +106,48 @@ export default {
   name: 'ListaRecurso',
   components: { AppCard, AppIcon, EstadoCarregando, EstadoVazio, MensagemErro, PageHeader, SearchInput },
 
-  // PROPS: só o que MUDA de uma listagem para outra
   props: {
     titulo: { type: String, required: true },
     subtitulo: { type: String, default: '' },
     rotuloItens: { type: String, default: 'itens' },
     placeholder: { type: String, default: 'Buscar...' },
-    // [{ chave: 'nome', rotulo: 'Nome' }, ...]
+    // [{ chave: 'nome', rotulo: 'Nome', ordenavel: true }, ...]
+    // "ordenavel" é opcional: só as colunas marcadas têm o botão de ordenar no cabeçalho.
     colunas: { type: Array, required: true },
-    // async (termo) => array de linhas. Uma FUNÇÃO: quem sabe buscar os dados é a tela
-    // que usa o componente (inversão de controle).
     fonte: { type: Function, required: true },
-    // true: a busca vai para a API (?search=). false: filtra no navegador.
     buscaNoServidor: { type: Boolean, default: false },
-    // chaves das colunas onde a busca no frontend procura.
-    // Valor padrão de lista/objeto SEMPRE em forma de função: () => []
     camposBusca: { type: Array, default: () => [] },
-    // função (linha) => true/false para filtros adicionais da tela
     filtroExtra: { type: Function, default: null },
     linhaClicavel: { type: Boolean, default: false },
+    // NOVO: linhas por página (a API não pagina; fatiamos a lista no navegador). 0 = sem paginação.
+    porPagina: { type: Number, default: 10 },
   },
   emits: ['clicar-linha'],
 
   data() {
     return {
-      linhas: [], // as linhas recebidas da "fonte"
+      linhas: [],
       carregando: true,
       erro: '',
-      busca: this.$route.query.busca || '', // a busca nasce lida da URL (T04)
-      temporizador: null, // identificação do debounce
-      pedidoAtual: 0, // contador de pedidos (para descartar respostas antigas)
+      busca: this.$route.query.busca || '',
+      temporizador: null,
+      pedidoAtual: 0,
+      // NOVO: a ordenação atual ('' = a ordem original da API) e a página atual
+      ordemChave: '',
+      ordemDirecao: 'asc', // 'asc' (crescente) ou 'desc' (decrescente)
+      pagina: 1,
     }
   },
 
   computed: {
-    // O "motor" da tabela: parte da lista completa e aplica, em ordem,
-    // a busca no navegador (se for o caso) e os filtros extras.
+    // 1) busca no navegador + filtros extras (igual ao T06)
     linhasFiltradas() {
       let resultado = this.linhas
 
-      // Busca feita no navegador (só quando NÃO é no servidor)
       if (!this.buscaNoServidor) {
         const termo = this.busca.trim().toLowerCase()
 
         if (termo) {
-          // "a linha casa se ALGUM dos campos contiver o termo"
           resultado = resultado.filter((linha) =>
             this.camposBusca.some((campo) =>
               String(linha[campo] || '').toLowerCase().includes(termo),
@@ -128,72 +156,145 @@ export default {
         }
       }
 
-      // Filtros adicionais da tela (ex.: status, tipo e semestre dos TCCs).
-      // Como filtroExtra lê dados reativos da tela dona, este computed
-      // se recalcula sozinho quando o filtro muda.
       if (this.filtroExtra) {
         resultado = resultado.filter((linha) => this.filtroExtra(linha))
       }
 
       return resultado
     },
-    // Texto "12 alunos" ou "3 de 12 alunos"
-    resumo() {
-      const mostradas = this.linhasFiltradas.length
-      const total = this.linhas.length
 
-      return mostradas === total
-        ? `${total} ${this.rotuloItens}`
-        : `${mostradas} de ${total} ${this.rotuloItens}`
+    // 2) NOVO: a lista filtrada, ordenada pela coluna escolhida
+    linhasOrdenadas() {
+      if (!this.ordemChave) {
+        return this.linhasFiltradas
+      }
+
+      const chave = this.ordemChave
+      const fator = this.ordemDirecao === 'asc' ? 1 : -1 // 1 mantém a ordem; -1 inverte
+
+      // sort ALTERA o array: ordenamos uma CÓPIA ([...lista]), como no T01.
+      // localeCompare compara textos respeitando acentos e o português;
+      // { numeric: true } faz "2" vir antes de "10"; sensitivity 'base' ignora maiúsculas.
+      return [...this.linhasFiltradas].sort(
+        (a, b) =>
+          fator *
+          String(a[chave] ?? '').localeCompare(String(b[chave] ?? ''), 'pt-BR', {
+            numeric: true,
+            sensitivity: 'base',
+          }),
+      )
+    },
+
+    // 3) NOVO: quantas páginas existem (no mínimo 1)
+    totalPaginas() {
+      if (this.porPagina <= 0) return 1
+      return Math.max(1, Math.ceil(this.linhasOrdenadas.length / this.porPagina))
+    },
+
+    // A página atual "presa" entre 1 e o total (evita ficar numa página que deixou de existir)
+    paginaAtual() {
+      return Math.min(Math.max(this.pagina, 1), this.totalPaginas)
+    },
+
+    // 4) NOVO: só as linhas da página atual. slice(início, fim) corta um pedaço da lista.
+    linhasVisiveis() {
+      if (this.porPagina <= 0) return this.linhasOrdenadas
+
+      const inicio = (this.paginaAtual - 1) * this.porPagina
+      return this.linhasOrdenadas.slice(inicio, inicio + this.porPagina)
+    },
+
+    // Texto do rodapé: "11 a 20 (35 TCCs)" ou "3 de 12 alunos"
+    resumo() {
+      const total = this.linhas.length
+      const filtradas = this.linhasOrdenadas.length
+      const quantidade =
+        filtradas === total
+          ? `${total} ${this.rotuloItens}`
+          : `${filtradas} de ${total} ${this.rotuloItens}`
+
+      if (this.totalPaginas > 1) {
+        const inicio = (this.paginaAtual - 1) * this.porPagina + 1
+        const fim = Math.min(this.paginaAtual * this.porPagina, filtradas)
+        return `${inicio} a ${fim} (${quantidade})`
+      }
+
+      return quantidade
     },
   },
 
   created() {
-    this.carregar() // busca inicial
+    this.carregar()
   },
   beforeUnmount() {
-    // Não deixar um debounce pendente disparar depois que a pessoa saiu da tela
     clearTimeout(this.temporizador)
   },
 
   methods: {
     async carregar() {
-      const pedido = ++this.pedidoAtual // este é o pedido de número N
+      const pedido = ++this.pedidoAtual
       this.carregando = true
       this.erro = ''
 
       try {
         const termo = this.buscaNoServidor ? this.busca.trim() : ''
-        // Inversão de controle: o componente decide QUANDO buscar; a tela decide COMO.
         const linhas = await this.fonte(termo)
 
-        // Resposta antiga: já existe um pedido mais novo, então ignore esta
         if (pedido !== this.pedidoAtual) return
         this.linhas = linhas
       } catch (erro) {
         if (pedido !== this.pedidoAtual) return
         this.erro = erro.mensagem || 'Não foi possível carregar os dados.'
       } finally {
-        // Só desliga o "carregando" se este ainda for o pedido mais recente
         if (pedido === this.pedidoAtual) this.carregando = false
       }
     },
     aoClicar(linha) {
       if (this.linhaClicavel) this.$emit('clicar-linha', linha)
     },
+
+    // NOVO: clicou no cabeçalho de uma coluna
+    ordenarPor(chave) {
+      if (this.ordemChave === chave) {
+        // mesma coluna: inverte a direção
+        this.ordemDirecao = this.ordemDirecao === 'asc' ? 'desc' : 'asc'
+      } else {
+        // outra coluna: começa crescente
+        this.ordemChave = chave
+        this.ordemDirecao = 'asc'
+      }
+    },
+    // NOVO: a setinha do cabeçalho
+    indicador(chave) {
+      if (this.ordemChave !== chave) return '↕'
+      return this.ordemDirecao === 'asc' ? '▲' : '▼'
+    },
+    // NOVO: o valor do atributo aria-sort de uma coluna
+    ariaSort(coluna) {
+      if (!coluna.ordenavel) return null
+      if (this.ordemChave !== coluna.chave) return 'none'
+      return this.ordemDirecao === 'asc' ? 'ascending' : 'descending'
+    },
   },
 
   watch: {
     busca(novoTermo) {
-      // 1. a busca vai para a URL, como no T04/T05 (replace: sem entrada de histórico por tecla)
       this.$router.replace({ query: novoTermo ? { busca: novoTermo } : {} })
 
-      // 2. busca no servidor: espera a pessoa parar de digitar (debounce de 400 ms).
-      //    Na busca no navegador nada mais é preciso: o computed reage sozinho.
       if (this.buscaNoServidor) {
-        clearTimeout(this.temporizador) // cancela a espera anterior
-        this.temporizador = setTimeout(() => this.carregar(), 400) // agenda uma nova
+        clearTimeout(this.temporizador)
+        this.temporizador = setTimeout(() => this.carregar(), 400)
       }
+    },
+    // NOVO: quando o conjunto de linhas ou a ordem muda, volta para a página 1
+    linhasFiltradas() {
+      this.pagina = 1
+    },
+    ordemChave() {
+      this.pagina = 1
+    },
+    ordemDirecao() {
+      this.pagina = 1
     },
   },
 }
@@ -212,5 +313,31 @@ export default {
 .lista--atualizando {
   opacity: 0.55;
   transition: opacity 0.15s;
+}
+/* Botão do cabeçalho: herda a aparência do <th> (maiúsculas, tamanho, cor) */
+.th-ordenar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.th-ordenar:hover {
+  color: var(--cor-primaria);
+}
+.th-ordenar__seta {
+  font-size: 0.7rem;
+}
+.paginacao {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
 }
 </style>

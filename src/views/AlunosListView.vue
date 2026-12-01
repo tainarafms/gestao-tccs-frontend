@@ -25,9 +25,9 @@ export default {
     return {
       // Em data() (e não escrito no template) para não criar um array novo a cada atualização
       colunas: [
-        { chave: 'nome', rotulo: 'Nome' },
-        { chave: 'matricula', rotulo: 'Matrícula' },
-        { chave: 'cursoNome', rotulo: 'Curso' },
+        { chave: 'nome', rotulo: 'Nome', ordenavel: true },
+        { chave: 'matricula', rotulo: 'Matrícula', ordenavel: true },
+        { chave: 'cursoNome', rotulo: 'Curso', ordenavel: true },
       ],
     }
   },

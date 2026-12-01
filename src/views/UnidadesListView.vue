@@ -20,8 +20,8 @@ export default {
   data() {
     return {
       colunas: [
-        { chave: 'nome', rotulo: 'Nome' },
-        { chave: 'sigla', rotulo: 'Sigla' },
+        { chave: 'nome', rotulo: 'Nome', ordenavel: true },
+        { chave: 'sigla', rotulo: 'Sigla', ordenavel: true },
       ],
       camposBusca: ['nome', 'sigla'],
     }

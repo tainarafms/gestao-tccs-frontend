@@ -77,12 +77,12 @@ export default {
   data() {
     return {
       colunas: [
-        { chave: 'titulo', rotulo: 'Título' },
-        { chave: 'alunoNome', rotulo: 'Aluno' },
-        { chave: 'orientadorNome', rotulo: 'Orientador' },
-        { chave: 'tipo_display', rotulo: 'Tipo' },
-        { chave: 'semestreTexto', rotulo: 'Semestre' },
-        { chave: 'status', rotulo: 'Status' },
+        { chave: 'titulo', rotulo: 'Título', ordenavel: true },
+        { chave: 'alunoNome', rotulo: 'Aluno', ordenavel: true },
+        { chave: 'orientadorNome', rotulo: 'Orientador', ordenavel: true },
+        { chave: 'tipo_display', rotulo: 'Tipo', ordenavel: true },
+        { chave: 'semestreTexto', rotulo: 'Semestre', ordenavel: true },
+        { chave: 'status', rotulo: 'Status', ordenavel: true },
         { chave: 'arquivo', rotulo: 'PDF' },
       ],
       // '' significa "todos" em cada filtro
